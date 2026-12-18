@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status | gemini-pda</title>
+<meta name="description" content="What works on the Planet Gemini with mainline Linux, and what does not work yet.">
+<meta name="theme-color" content="#10162b">
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("gemini-theme"); } catch (e) {}
+  if (t !== "light" && t !== "dark") {
+    t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310162b'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='none' stroke='%232fd4b8' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="8" width="26" height="16" rx="3" fill="#cfd5de" stroke="#2b2f3a" stroke-width="2"/><rect x="6" y="11" width="20" height="7" rx="1" fill="#10162b"/><path d="M7 21h18" stroke="#2fd4b8" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>gemini-pda</span>
+    </a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="status.html" aria-current="page">Status</a>
+      <a href="tools.html">Tools</a>
+      <a href="build.html">Build and flash</a>
+      <a href="links.html">Links</a>
+    </nav>
+    <button class="icon-btn theme-btn" type="button" aria-label="Switch between the light and the dark theme">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="page"><div class="wrap">
+<h1>Status</h1>
+<p class="sub">The state of the port. It follows the project notes, and the notes change often. When a line here and the notes disagree, the notes are right.</p>
+<div class="note">Kernel: Linux 7.3.x, with the board patches on top. Root: GreyOS (Alpine 3.24, aarch64) on the SD card.</div>
+
+<h2>What works</h2>
+<table>
+<tr><th>Part</th><th>State</th><th>Notes</th></tr>
+<tr><td>Display and KMS</td><td><span class="tag ok">works</span></td><td>The <code>mediatek-drm</code> driver and the panel driver run. X runs on the <code>modesetting</code> driver with glamor, turned to landscape. Blanking the panel (DPMS) saves about 86 mA.</td></tr>
+<tr><td>GPU</td><td><span class="tag ok">works</span></td><td>Mali-T880 with <code>panfrost</code>. Both drivers load as modules at start-up.</td></tr>
+<tr><td>Wi-Fi</td><td><span class="tag ok">works</span></td><td>The <code>mt6797-consys</code> driver and a join script. The firmware blobs are not in this repository.</td></tr>
+<tr><td>USB device (gadget)</td><td><span class="tag ok">works</span></td><td>A USB serial shell and a network link to the host. The board uses them for the bench work.</td></tr>
+<tr><td>USB-C host</td><td><span class="tag part">in test</span></td><td>The right port (MUSB host) and the left USB 3 port (FUSB340 mux) are built. Board tests need a person to plug in cables. HDMI is dropped.</td></tr>
+<tr><td>Audio</td><td><span class="tag part">speakers work</span></td><td>PipeWire plays through the speakers. The sink pauses when nothing plays, so the amplifiers do not click. The microphones, the earpiece, and the headset detection are not tested.</td></tr>
+<tr><td>Keyboard, touch, lid</td><td><span class="tag ok">works</span></td><td>The keyboard is an AW9523 matrix. The touch controller is a Novatek chip. After a failed suspend the touch controller stops. A reboot fixes it.</td></tr>
+<tr><td>Sensors</td><td><span class="tag ok">works</span></td><td>The BMI160 accelerometer gives motion events and can wake a dim screen. The light sensor sets the brightness.</td></tr>
+<tr><td>Battery and charging</td><td><span class="tag ok">works</span></td><td>The charger and the gauge are <code>power_supply</code> devices. The development battery is worn, so the project caps the backlight and the charge logic is careful.</td></tr>
+<tr><td>Power saving (eco mode)</td><td><span class="tag part">in progress</span></td><td>The draw in eco mode fell from 733 mA to about 394 mA. About 65 mA of the rest has no known cause. The <code>monad-eco</code> driver limits the clusters by heat, power source, and activity.</td></tr>
+<tr><td>Watchdog</td><td><span class="tag ok">works</span></td><td>A service feeds the watchdog. After a hang or a panic the board is back in about one minute.</td></tr>
+<tr><td>Electron</td><td><span class="tag part">in progress</span></td><td>Electron 43 packages for aarch64 are built. The board test is still to do.</td></tr>
+</table>
+
+<h2 id="suspend">Suspend</h2>
+<p>System suspend does not work yet. The USB gadget driver (<code>mtu3</code>) returns <code>-EBUSY</code>. Today only eco mode runs: the lid or the power key turns off the backlight and the big cores, and lowers the clocks.</p>
+<p>A port of the suspend firmware path (SPM) is in progress. Two tests passed: a reset by the PCM watchdog, and a wake by a key press. The cause of the next problem is known: the PMIC interrupt needs the 26 MHz clock to stay on.</p>
+
+<h2 id="modem">Modem</h2>
+<p>The modem is a MediaTek CCCI device. The state is this:</p>
+<ul>
+<li>The radio comes up with <code>AT+EFUN</code>. The signal level is good (CSQ 18 to 20).</li>
+<li>The SIM is ready.</li>
+<li>LTE receive works: the modem sees a cell and lists the networks.</li>
+<li>The modem does not register on the network. It sends, but no answer comes. The factory calibration data has no LTE records, and the power amplifier supply stays off.</li>
+<li>A boot-time service (<code>mdfs</code>) serves the modem file system from RAM.</li>
+</ul>
+<p>The next step is a test with a known-good SIM from a phone.</p>
+
+<h2>Not working or not tested</h2>
+<ul>
+<li>System suspend (see above).</li>
+<li>Cellular registration and data.</li>
+<li>Front camera: no driver. A research plan exists.</li>
+<li>GNSS: parked.</li>
+<li>SD card at 192 MHz: reads fail with CRC errors. The slot runs at 96 MHz (SDR50).</li>
+<li>SD card hot insert: the card-detect pin is not polled.</li>
+<li>Automatic screen scale: X does not get the physical size of the panel.</li>
+</ul>
+
+<h2>Screenshots</h2>
+<p>Screenshots will go here. They need the owner to choose them first.</p>
+</div></div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>gemini-pda is a hobby port. It is not made or backed by Planet Computers. Use it at your own risk: a wrong flash can make a device unusable.</p>
+    <p>Last build of the notes: 2026-12-18.</p>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and flash | gemini-pda</title>
+<meta name="description" content="How to build the kernel and the GreyOS root, and how to flash the Planet Gemini.">
+<meta name="theme-color" content="#10162b">
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("gemini-theme"); } catch (e) {}
+  if (t !== "light" && t !== "dark") {
+    t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310162b'/%3E%3Crect x='6' y='9' width='20' height='14' rx='2' fill='none' stroke='%232fd4b8' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="8" width="26" height="16" rx="3" fill="#cfd5de" stroke="#2b2f3a" stroke-width="2"/><rect x="6" y="11" width="20" height="7" rx="1" fill="#10162b"/><path d="M7 21h18" stroke="#2fd4b8" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>gemini-pda</span>
+    </a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="status.html">Status</a>
+      <a href="tools.html">Tools</a>
+      <a href="build.html" aria-current="page">Build and flash</a>
+      <a href="links.html">Links</a>
+    </nav>
+    <button class="icon-btn theme-btn" type="button" aria-label="Switch between the light and the dark theme">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="page"><div class="wrap">
+<h1>Build and flash</h1>
+<div class="note"><strong>Warning.</strong> You write to the flash of the device. Keep a known-good image on one partition. Read the repository notes first. You do this at your own risk.</div>
+
+<h2>What you need</h2>
+<ul>
+<li>A Planet Gemini PDA, a USB-C cable, and a microSD card.</li>
+<li>A Linux host with <code>mtkclient</code> and a udev rule for the MediaTek USB ID.</li>
+<li>Docker or Podman, for the kernel and the root builds.</li>
+<li>Your own copy of the Wi-Fi and modem firmware from your own device. This project does not ship firmware.</li>
+</ul>
+
+<h2>1. Build the kernel</h2>
+<p>The kernel work lives in the <code>monad/linux</code> repository. The host has no aarch64 GCC, so the build runs in a container.</p>
+<pre><code>tools/planet-gemini/host/build-kernel-gcc.sh</code></pre>
+<p>Clang also works: <code>make LLVM=1 ARCH=arm64</code>.</p>
+
+<h2>2. Build the GreyOS root</h2>
+<p>The root builds on the host, in an arm64 <code>alpine:3.24</code> container. It installs the packages in <code>packages.txt</code>, adds the overlay, and adds the package <code>greyos-gemini</code>.</p>
+<pre><code>tools/planet-gemini/greyos/build/build-root.sh</code></pre>
+<p>Write the root to the SD card. The root is on the first partition and <code>/home</code> is on the second.</p>
+
+<h2>3. Flash a test kernel</h2>
+<p>The vendor <code>boot</code> partition holds stage 1 and stays as it is. The test kernel goes to <code>recovery</code>. Power and Esc start the board. The preloader is open for only one to three seconds, so <code>mtk</code> must be ready first. <code>gemini-ctl flash</code> does these steps for you and checks the build number after the reboot.</p>
+<pre><code>gemini-ctl flash &lt;kernel image&gt;</code></pre>
+
+<h2>4. Join Wi-Fi</h2>
+<p>Send your own Wi-Fi settings to the board. They are not in git. The service <code>/bin/startwifi</code> loads the modules and joins the network.</p>
+
+<h2>Keep the battery safe</h2>
+<ul>
+<li>A worn battery gives a boot loop below about 3.8 V. Charge before a test.</li>
+<li>Keep the backlight low and use dark test patterns.</li>
+<li>Do not read the <code>pwrap</code> regmap in debugfs. It stalls the board until the watchdog resets it.</li>
+</ul>
+</div></div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>gemini-pda is a hobby port. It is not made or backed by Planet Computers. Use it at your own risk: a wrong flash can make a device unusable.</p>
+    <p>Last build of the notes: 2026-12-18.</p>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
